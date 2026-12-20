@@ -33,7 +33,9 @@ import com.binisog.amharickeyboard.core.layout.KeyboardLayout
 import com.binisog.amharickeyboard.core.layout.LayoutOptions
 import com.binisog.amharickeyboard.core.layout.Layouts
 import com.binisog.amharickeyboard.engine.LanguageModels
+import com.binisog.amharickeyboard.engine.HandwritingRecognizer
 import com.binisog.amharickeyboard.keyboard.EmojiPanelView
+import com.binisog.amharickeyboard.keyboard.HandwritingView
 import com.binisog.amharickeyboard.keyboard.InputRootView
 import com.binisog.amharickeyboard.keyboard.KeyboardTheme
 import com.binisog.amharickeyboard.keyboard.KeyboardView
@@ -52,7 +54,8 @@ import java.text.BreakIterator
  * in [composer]; it is committed on space/punctuation/suggestion pick, at which point the
  * engines learn it. Suggestions come from [LanguageModels] and are LRU-cached per query.
  */
-class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripView.Listener, EmojiPanelView.Listener {
+class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripView.Listener, EmojiPanelView.Listener,
+    HandwritingView.Listener {
 
     private enum class InputKind { TEXT, NUMBER, PHONE, RAW }
 
@@ -121,6 +124,8 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
 
     override fun onDestroy() {
         clipboard?.removePrimaryClipChangedListener(clipListener)
+        handRecognizer?.close()
+        handRecognizer = null
         LanguageModels.save(this)
         super.onDestroy()
     }
@@ -132,6 +137,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         root.quickSettings.onTile = ::onQuickTile
         root.quickSettings.onClose = { closeQuickSettings() }
         root.emojiPanel.listener = this
+        root.handwriting.listener = this
         inputRoot = root
         strip = root.strip; keyboardView = root.keyboard; overlay = root.overlay
         applySettings()
@@ -198,6 +204,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        finishHandwriting(commit = true)
         commitComposing(learn = true)
         recordSentence()
         keyboardView?.cancelTouch()
@@ -206,6 +213,8 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
     }
 
     override fun onFinishInput() {
+        handText = null
+        handCandidates = emptyList()
         composer.reset()
         vowelRowBase = -1
         super.onFinishInput()
@@ -314,6 +323,19 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
             if (settings.incognito) "🕶 ${l.spaceLabel}".trim() else l.spaceLabel
         } else ""
         kv.enterLabel = enterLabel()
+        val root = inputRoot ?: return
+        if (root.panel == InputRootView.Panel.KEYS || root.panel == InputRootView.Panel.HANDWRITING) {
+            if (handwritingActive) {
+                root.handwriting.theme = KeyboardTheme.resolve(this, settings.theme, settings.customColors)
+                if (root.panel != InputRootView.Panel.HANDWRITING) {
+                    root.showPanel(InputRootView.Panel.HANDWRITING)
+                    prepareHandwriting()
+                }
+            } else if (root.panel == InputRootView.Panel.HANDWRITING) {
+                finishHandwriting(commit = true)
+                root.showPanel(InputRootView.Panel.KEYS)
+            }
+        }
     }
 
     private fun currentLayout(): KeyboardLayout {
@@ -350,6 +372,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
 
     private fun switchAlpha(id: String) {
         commitComposing(learn = true)
+        if (id != Layouts.HANDWRITING) lastTypingLayout = id
         alphaLayout = id
         page = id
         shift = ShiftState.OFF
@@ -743,6 +766,14 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (handText != null) {
+            val own = SystemClock.uptimeMillis() - lastEditTime <= OWN_EDIT_WINDOW_MS
+            if (!own && (candidatesEnd == -1 || newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+                finishHandwriting(commit = true) // the user tapped elsewhere: keep the text as it is
+                updateSuggestions()
+            }
+            return
+        }
         if (composer.isEmpty) onSelectionChanged(newSelStart, newSelEnd)
         // The app emptied the field by itself (e.g. its own send button): keep what was sent.
         if (newSelStart == 0 && newSelEnd == 0 && oldSelStart > 0 && candidatesEnd == -1 &&
@@ -803,6 +834,12 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         val s = strip ?: return
         if (showingClipboard) { s.show(clipItems()); return }
         textTranslation?.let { s.show(textTranslationItems(it)); return }
+        if (handwritingActive) {
+            s.show(if (handCandidates.isEmpty()) toolbar() else handCandidates.take(MAX_STRIP + 2).mapIndexed { i, c ->
+                Item(c, if (i == 0) ItemKind.BEST else ItemKind.SUGGESTION, tag = TAG_HAND)
+            })
+            return
+        }
         if (alphaLayout == Layouts.FIDEL && vowelRowBase >= 0 && !composer.isEmpty) {
             val row = Ethiopic.rows.firstOrNull { it.base == vowelRowBase }
             if (row != null) { s.show(row.allForms.map { Item(it.toString(), ItemKind.VOWEL) }); return }
@@ -988,6 +1025,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         Item("📜", ItemKind.ACTION, ACTION_HISTORY),
         Item("⇄", ItemKind.ACTION, ACTION_TRANSLATE),
         Item(if (isAmharic) "ሀ ⇄ A" else "A ⇄ ሀ", ItemKind.ACTION, ACTION_LANGUAGE),
+        Item("✍", ItemKind.ACTION, ACTION_HANDWRITING),
         Item("🎤", ItemKind.ACTION, ACTION_VOICE),
         Item("⚙", ItemKind.ACTION, ACTION_SETTINGS),
         Item("⌄", ItemKind.ACTION, ACTION_HIDE),
@@ -1006,6 +1044,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         editSerial++
         syncComposing()
         val ic = currentInputConnection ?: return
+        if (item.tag == TAG_HAND) { commitHand(item.value, space = true); return }
         when (item.kind) {
             ItemKind.ACTION -> onToolbar(item.value)
             ItemKind.CLIP -> {
@@ -1153,6 +1192,137 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
             }
             ACTION_SETTINGS -> openQuickSettings(QUICK_MAIN)
             ACTION_VOICE -> startVoiceTyping()
+            ACTION_HANDWRITING -> toggleHandwriting()
+        }
+    }
+
+    // ================================================================ handwriting
+
+    private var handRecognizer: HandwritingRecognizer? = null
+    /** Language written on the pad: "am" or "en". */
+    private var handLang = "am"
+    /** Recognised text shown as the composing (underlined) text, not yet final. */
+    private var handText: String? = null
+    private var handCandidates: List<String> = emptyList()
+    /** Bumped whenever the ink is cleared, so late recognition results are dropped. */
+    private var handSerial = 0
+    /** The typing layout to go back to from handwriting. */
+    private var lastTypingLayout = Layouts.PHONETIC
+
+    private val handwritingActive: Boolean
+        get() = page == Layouts.HANDWRITING && inputKind == InputKind.TEXT && !isPassword
+
+    private fun toggleHandwriting() {
+        if (alphaLayout == Layouts.HANDWRITING) {
+            finishHandwriting(commit = true)
+            switchAlpha(typingLayoutToReturnTo())
+        } else {
+            switchAlpha(Layouts.HANDWRITING)
+        }
+    }
+
+    private fun typingLayoutToReturnTo(): String =
+        lastTypingLayout.takeIf { it != Layouts.HANDWRITING && it in settings.layouts }
+            ?: settings.layouts.firstOrNull { it != Layouts.HANDWRITING } ?: Layouts.PHONETIC
+
+    private fun handLanguageName() = if (handLang == "am") "Amharic" else "English"
+
+    private fun prepareHandwriting() {
+        val hv = inputRoot?.handwriting ?: return
+        hv.setLanguageLabel(if (handLang == "am") "አም" else "En")
+        val rec = handRecognizer?.takeIf { it.languageTag == handLang }
+            ?: HandwritingRecognizer(handLang).also { handRecognizer?.close(); handRecognizer = it }
+        val show = { state: HandwritingRecognizer.State ->
+            hv.setStatus(when (state) {
+                HandwritingRecognizer.State.READY, HandwritingRecognizer.State.NOT_READY -> getString(R.string.hw_ready)
+                HandwritingRecognizer.State.DOWNLOADING -> getString(R.string.hw_downloading, handLanguageName())
+                HandwritingRecognizer.State.FAILED -> getString(R.string.hw_failed)
+                HandwritingRecognizer.State.UNSUPPORTED -> getString(R.string.hw_unsupported)
+            })
+        }
+        runCatching {
+            rec.prepare { state, _ -> if (handRecognizer === rec) show(state) }
+        }.onFailure { show(HandwritingRecognizer.State.FAILED) }
+    }
+
+    override fun onInk(strokes: List<HandwritingView.Stroke>, width: Int, height: Int) {
+        val rec = handRecognizer ?: return
+        if (rec.state != HandwritingRecognizer.State.READY) { prepareHandwriting(); return }
+        val serial = handSerial
+        val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString().orEmpty()
+        val pre = handText?.let { before.removeSuffix(it) } ?: before
+        rec.recognize(strokes, width, height, pre) { candidates ->
+            if (serial != handSerial || !handwritingActive || candidates.isEmpty()) return@recognize
+            val ic = currentInputConnection ?: return@recognize
+            val best = candidates.first()
+            lastEditTime = SystemClock.uptimeMillis()
+            ic.setComposingText(best, 1)
+            handText = best
+            handCandidates = candidates
+            updateSuggestions()
+        }
+    }
+
+    /** Makes [text] final (replacing the recognised text), optionally followed by a space. */
+    private fun commitHand(text: String, space: Boolean) {
+        val ic = currentInputConnection ?: return
+        lastEditTime = SystemClock.uptimeMillis()
+        val withSpace = space && settings.autoSpace
+        ic.commitText(if (withSpace) "$text " else text, 1)
+        text.split(' ').filter { it.isNotBlank() }.forEach { learnWord(it); prevWord = it }
+        clearHandState()
+        spaceFollowsWord = withSpace
+        lastSpaceTime = SystemClock.uptimeMillis()
+        afterCommit()
+    }
+
+    /** Leaves handwriting: keeps ([commit]) or drops the recognised text, and clears the ink. */
+    private fun finishHandwriting(commit: Boolean) {
+        val text = handText
+        if (text != null) {
+            val ic = currentInputConnection
+            if (commit) ic?.finishComposingText() else { ic?.setComposingText("", 1); ic?.finishComposingText() }
+            if (commit) text.split(' ').filter { it.isNotBlank() }.forEach { learnWord(it) }
+        }
+        clearHandState()
+    }
+
+    private fun clearHandState() {
+        handText = null
+        handCandidates = emptyList()
+        handSerial++
+        inputRoot?.handwriting?.clearInk()
+    }
+
+    override fun onHandwritingAction(action: Int) {
+        editSerial++
+        val hv = inputRoot?.handwriting
+        when (action) {
+            HandwritingView.ACTION_SPACE -> {
+                val t = handText
+                if (t != null) commitHand(t, space = true) else { inputRoot?.handwriting?.clearInk(); handleSpace() }
+            }
+            HandwritingView.ACTION_DELETE -> when {
+                handText != null -> { finishHandwriting(commit = false); updateSuggestions() }
+                hv?.hasInk == true -> clearHandState()
+                else -> handleDelete(repeat = 0)
+            }
+            HandwritingView.ACTION_ENTER -> {
+                handText?.let { commitHand(it, space = false) }
+                handleEnter()
+            }
+            HandwritingView.ACTION_CLEAR -> {
+                finishHandwriting(commit = false)
+                updateSuggestions()
+                if (handRecognizer?.state != HandwritingRecognizer.State.READY) prepareHandwriting()
+            }
+            HandwritingView.ACTION_LANGUAGE -> {
+                handText?.let { commitHand(it, space = false) }
+                handLang = if (handLang == "am") "en" else "am"
+                prepareHandwriting()
+                updateSuggestions()
+            }
+            HandwritingView.ACTION_KEYBOARD -> toggleHandwriting()
         }
     }
 
@@ -1312,6 +1482,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
             QuickSettingsView.Tile("one_handed", "🤚", getString(R.string.qs_one_handed), oneHandedName, settings.oneHanded != "off"),
             QuickSettingsView.Tile("incognito", "🕶", getString(R.string.qs_incognito), state(settings.incognito), settings.incognito),
             QuickSettingsView.Tile("voice", "🎤", getString(R.string.qs_voice)),
+            QuickSettingsView.Tile("handwriting", "✍", getString(R.string.qs_handwriting), state(alphaLayout == Layouts.HANDWRITING), alphaLayout == Layouts.HANDWRITING),
             QuickSettingsView.Tile("auto_space", "␣", getString(R.string.qs_auto_space), state(settings.autoSpace), settings.autoSpace),
             QuickSettingsView.Tile("double_space", "።", getString(R.string.qs_double_space), state(settings.doubleSpacePeriod), settings.doubleSpacePeriod),
             QuickSettingsView.Tile("learn", "🧠", getString(R.string.qs_learn), state(settings.learn), settings.learn),
@@ -1363,6 +1534,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
                 prefs.edit().putString("one_handed", next).apply()
             }
             id == "voice" -> { closeQuickSettings(); startVoiceTyping(); return }
+            id == "handwriting" -> { closeQuickSettings(); toggleHandwriting(); return }
             id == "double_space" -> toggle("double_space", settings.doubleSpacePeriod)
             id == "learn" -> toggle("learn", settings.learn)
             id == "background" || id == "all_settings" || id == "about" -> {
@@ -1416,6 +1588,8 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         private const val ACTION_SETTINGS = "settings"
         private const val ACTION_HIDE = "hide"
         private const val ACTION_VOICE = "voice"
+        private const val ACTION_HANDWRITING = "handwriting"
+        private const val TAG_HAND = "handwriting"
         private const val KEY_AUTO_SPACE_RESET = "auto_space_reset_v2"
         private const val SPACE_CHECK_DELAY_MS = 120L
         private const val QUICK_MAIN = "main"

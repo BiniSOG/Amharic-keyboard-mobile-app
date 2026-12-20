@@ -20,6 +20,8 @@ android {
         // Size: ship only English and Amharic resources (drops ~80 locales from AndroidX).
         resourceConfigurations += listOf("en", "am")
         vectorDrawables.useSupportLibrary = false
+        // Size: the handwriting recogniser has native code; ship it for phone CPUs only.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -98,6 +100,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.3") // enableEdgeToEdge(), photo picker
     implementation("androidx.preference:preference-ktx:1.2.1")
+    // On-device handwriting recognition (Amharic, English); language models download on first use.
+    implementation("com.google.mlkit:digital-ink-recognition:18.1.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

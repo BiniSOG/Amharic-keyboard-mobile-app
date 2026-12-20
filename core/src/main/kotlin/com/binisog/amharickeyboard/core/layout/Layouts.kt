@@ -66,6 +66,8 @@ object Layouts {
     const val PHONETIC = "am_phonetic"
     const val FIDEL = "am_fidel"
     const val ENGLISH = "en"
+    /** Handwriting pad: not a key layout; the keyboard shows a writing area instead. */
+    const val HANDWRITING = "am_hand"
     const val SYMBOLS = "symbols"
     const val SYMBOLS_2 = "symbols2"
     const val MATH = "math"

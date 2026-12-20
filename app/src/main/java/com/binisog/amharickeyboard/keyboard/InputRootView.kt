@@ -31,6 +31,8 @@ class InputRootView(context: Context) : FrameLayout(context) {
     val quickSettings = QuickSettingsView(context).apply { visibility = GONE }
     /** Emoji, emoticons and stickers, shown in place of the keys. */
     val emojiPanel = EmojiPanelView(context).apply { visibility = GONE }
+    /** Handwriting pad, shown in place of the keys in handwriting mode. */
+    val handwriting = HandwritingView(context).apply { visibility = GONE }
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     init {
@@ -38,6 +40,7 @@ class InputRootView(context: Context) : FrameLayout(context) {
         column.addView(keyboard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(quickSettings, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
         column.addView(emojiPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        column.addView(handwriting, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
         addView(column, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(overlay, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
@@ -79,7 +82,7 @@ class InputRootView(context: Context) : FrameLayout(context) {
     }
 
     /** What fills the space under the suggestion strip. */
-    enum class Panel { KEYS, QUICK_SETTINGS, EMOJI }
+    enum class Panel { KEYS, QUICK_SETTINGS, EMOJI, HANDWRITING }
 
     var panel: Panel = Panel.KEYS
         private set
@@ -89,11 +92,12 @@ class InputRootView(context: Context) : FrameLayout(context) {
     /** Swaps the keys for another panel of the same height, so nothing jumps. */
     fun showPanel(p: Panel) {
         val h = keyboard.preferredHeight()
-        for (v in listOf(quickSettings, emojiPanel)) {
+        for (v in listOf(quickSettings, emojiPanel, handwriting)) {
             v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { height = h }
         }
         quickSettings.visibility = if (p == Panel.QUICK_SETTINGS) VISIBLE else GONE
         emojiPanel.visibility = if (p == Panel.EMOJI) VISIBLE else GONE
+        handwriting.visibility = if (p == Panel.HANDWRITING) VISIBLE else GONE
         keyboard.visibility = if (p == Panel.KEYS) VISIBLE else GONE
         if (p != Panel.KEYS) keyboard.cancelTouch()
         panel = p

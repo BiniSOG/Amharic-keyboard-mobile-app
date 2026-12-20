@@ -72,6 +72,12 @@
     <string name="qs_auto_space">Auto space</string>
     <string name="qs_double_space">Double-space ።</string>
     <string name="qs_learn">Learn words</string>
+    <string name="qs_handwriting">Handwriting</string>
+    <string name="hw_ready">Write a word, pause, and it is typed. Write on to add words; ␣ finishes.</string>
+    <string name="hw_downloading">Downloading the %1$s handwriting model (once, about 20 MB)…</string>
+    <string name="hw_failed">Couldn\'t download the handwriting model. Check the internet connection and tap ✕ to try again.</string>
+    <string name="hw_unsupported">Handwriting isn\'t available for this language on this phone.</string>
+    <string name="hw_not_here">Handwriting isn\'t used in this box; showing the keys.</string>
     <string name="qs_incognito">Incognito</string>
     <string name="qs_one_handed">One-handed</string>
     <string name="qs_voice">Voice typing</string>
@@ -158,11 +164,13 @@
         <item>አማርኛ phonetic (QWERTY → ፊደል)</item>
         <item>ፊደል grid (tap letter, pick vowel)</item>
         <item>English</item>
+        <item>✍ Handwriting (write words with your finger)</item>
     </string-array>
     <string-array name="layout_values">
         <item>am_phonetic</item>
         <item>am_fidel</item>
         <item>en</item>
+        <item>am_hand</item>
     </string-array>
     <string-array name="theme_entries">
         <item>Follow system</item>
