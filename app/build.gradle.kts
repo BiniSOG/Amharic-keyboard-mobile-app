@@ -58,6 +58,8 @@ android {
         includeInBundle = false
     }
     packaging {
+        // Compress the handwriting recogniser's native code inside the APK (much smaller download).
+        jniLibs.useLegacyPackaging = true
         resources.excludes += listOf(
             "META-INF/*.version", "META-INF/*.kotlin_module", "META-INF/LICENSE*", "META-INF/NOTICE*",
             "META-INF/AL2.0", "META-INF/LGPL2.1", "kotlin/**", "DebugProbesKt.bin", "**/*.properties",
