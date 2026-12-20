@@ -61,7 +61,7 @@ class Dictionary {
         val emptyPrev = ArrayList<String>()
         for ((p, m) in bigrams) {
             m.values.forEach { it.user = 0 }
-            m.entries.removeIf { it.value.base == 0 }
+            m.entries.removeAll { it.value.base == 0 } // Kotlin, not Java 8 removeIf (Android 7+ only)
             if (m.isEmpty()) emptyPrev.add(p)
         }
         emptyPrev.forEach { bigrams.remove(it) }

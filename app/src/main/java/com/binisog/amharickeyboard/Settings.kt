@@ -68,7 +68,7 @@ class Settings private constructor(p: SharedPreferences) {
          */
         fun prefs(ctx: Context): SharedPreferences {
             val de = DirectBoot.deviceProtected(ctx)
-            if (!migrated && DirectBoot.isUnlocked(ctx)) {
+            if (!migrated && android.os.Build.VERSION.SDK_INT >= 24 && DirectBoot.isUnlocked(ctx)) {
                 migrated = true
                 runCatching { de.moveSharedPreferencesFrom(ctx, defaultPrefsName(ctx)) }
             }

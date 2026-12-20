@@ -36,14 +36,14 @@ class PrefixPattern(val positions: List<Map<Char, Float>>) {
                 val m = LinkedHashMap<Char, Float>()
                 m[c] = 1f
                 if (fuzzy) {
-                    for (h in Ethiopic.homophones(c)) m.putIfAbsent(h, HOMOPHONE_WEIGHT)
+                    for (h in Ethiopic.homophones(c)) m.putIfMissing(h, HOMOPHONE_WEIGHT)
                 }
                 if (i == typed.lastIndex && Ethiopic.rowOf(c) != null) {
                     val isBare = Ethiopic.orderOf(c) == Ethiopic.Order.SIXTH
                     val vw = if (lastSyllableOpen && isBare) OPEN_SYLLABLE_VARIANT_WEIGHT else CLOSED_SYLLABLE_VARIANT_WEIGHT
-                    for (v in Ethiopic.rowVariants(c)) m.putIfAbsent(v, vw)
+                    for (v in Ethiopic.rowVariants(c)) m.putIfMissing(v, vw)
                     if (fuzzy) for (h in Ethiopic.homophones(c)) {
-                        for (v in Ethiopic.rowVariants(h)) m.putIfAbsent(v, vw * HOMOPHONE_WEIGHT)
+                        for (v in Ethiopic.rowVariants(h)) m.putIfMissing(v, vw * HOMOPHONE_WEIGHT)
                     }
                 }
                 m

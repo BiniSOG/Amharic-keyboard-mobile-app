@@ -454,7 +454,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
 
     /** Hands over to the system's voice typing keyboard (e.g. Google voice typing). */
     private fun startVoiceTyping() {
-        val imm = getSystemService(InputMethodManager::class.java)
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         val target = imm?.enabledInputMethodList.orEmpty().asSequence()
             .filter { it.packageName != packageName }
             .flatMap { imi -> imm!!.getEnabledInputMethodSubtypeList(imi, true).asSequence().map { imi to it } }
@@ -1367,7 +1367,8 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
 
     /** Whether this phone's fonts can draw [emoji] (Android 7 lacks many newer ones). */
     private fun canDrawEmoji(emoji: String): Boolean =
-        drawableEmoji.getOrPut(emoji) { runCatching { glyphPaint.hasGlyph(emoji) }.getOrDefault(true) }
+        Build.VERSION.SDK_INT < 23 ||
+            drawableEmoji.getOrPut(emoji) { runCatching { glyphPaint.hasGlyph(emoji) }.getOrDefault(true) }
 
     private fun recentEmoji(): List<String> =
         Settings.prefs(this).getString(KEY_RECENT_EMOJI, null)?.split(RECENT_SEPARATOR)?.filter { it.isNotEmpty() } ?: emptyList()

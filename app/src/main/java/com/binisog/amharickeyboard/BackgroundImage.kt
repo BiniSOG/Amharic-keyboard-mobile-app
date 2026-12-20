@@ -53,7 +53,8 @@ object BackgroundImage {
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw IOException("Cannot decode image")
 
-        val rotation = runCatching {
+        // Reading the photo's orientation from memory needs Android 7+; older phones skip it.
+        val rotation = if (android.os.Build.VERSION.SDK_INT < 24) 0f else runCatching {
             when (ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> 90f
                 ExifInterface.ORIENTATION_ROTATE_180 -> 180f

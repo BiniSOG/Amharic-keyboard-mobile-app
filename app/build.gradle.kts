@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.binisog.amharickeyboard"
-        minSdk = 24
+        minSdk = 21 // Android 5.0: older phones showed "problem parsing the package"
         targetSdk = 35
         // CI stamps each build with its run number so installed builds are identifiable.
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -74,6 +74,7 @@ android {
         disable += listOf("MissingTranslation", "ExtraTranslation")
         // Android 7 support: using a newer API without a version check fails the build.
         fatal += listOf("NewApi")
+        checkDependencies = true // also check the engine module (:core)
     }
 
     testOptions {

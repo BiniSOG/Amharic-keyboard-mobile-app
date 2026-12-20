@@ -42,7 +42,7 @@ class TransliterationTable private constructor(private val map: Map<String, Stri
 
         fun build(): TransliterationTable {
             val m = LinkedHashMap<String, String>()
-            fun put(k: String, c: Char) { m.putIfAbsent(k, c.toString()) }
+            fun put(k: String, c: Char) { m.putIfMissing(k, c.toString()) }
 
             for (row in Ethiopic.rows) {
                 when (row.base) {
@@ -58,7 +58,7 @@ class TransliterationTable private constructor(private val map: Map<String, Stri
             put("I", ayn.form(Ethiopic.Order.THIRD))
             put("O", ayn.form(Ethiopic.Order.SEVENTH))
             // Bare backtick is a prefix for the alternative letters (`s ሠ, `h ኀ, `S ፀ, `a ዐ).
-            m.putIfAbsent("`", "`")
+            m.putIfMissing("`", "`")
 
             // Ensure prefix closure: any missing intermediate prefix maps to the
             // transliteration of its longest valid prefix plus the remaining characters.

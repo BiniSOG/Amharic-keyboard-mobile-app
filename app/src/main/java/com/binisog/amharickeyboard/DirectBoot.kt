@@ -1,6 +1,7 @@
 package com.binisog.amharickeyboard
 
 import android.content.Context
+import android.os.Build
 import android.os.UserManager
 
 /**
@@ -11,10 +12,15 @@ import android.os.UserManager
  * unlock.
  */
 object DirectBoot {
+    /** Direct Boot exists from Android 7.0; older phones are always "unlocked" for apps. */
     fun isUnlocked(ctx: Context): Boolean =
-        ctx.getSystemService(UserManager::class.java)?.isUserUnlocked ?: true
+        Build.VERSION.SDK_INT < 24 ||
+            (ctx.getSystemService(Context.USER_SERVICE) as? UserManager)?.isUserUnlocked ?: true
 
-    /** Context whose files/preferences are readable before the first unlock. */
-    fun deviceProtected(ctx: Context): Context =
-        if (ctx.isDeviceProtectedStorage) ctx else ctx.createDeviceProtectedStorageContext()
+    /** Context whose files/preferences are readable before the first unlock (the normal one before Android 7). */
+    fun deviceProtected(ctx: Context): Context = when {
+        Build.VERSION.SDK_INT < 24 -> ctx
+        ctx.isDeviceProtectedStorage -> ctx
+        else -> ctx.createDeviceProtectedStorageContext()
+    }
 }

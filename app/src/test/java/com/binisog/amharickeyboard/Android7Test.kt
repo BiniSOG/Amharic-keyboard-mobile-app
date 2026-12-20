@@ -21,9 +21,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The keyboard runs on Android 7.0 (API 24), the oldest version the app supports. */
+/** The keyboard runs on old Android versions: 5.0 (the oldest supported), 6.0 and 7.0. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24])
+@Config(sdk = [21, 23, 24])
 class Android7Test {
 
     private fun connect(ime: InputMethodService, field: EditText): Boolean {
