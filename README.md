@@ -5,6 +5,10 @@
 An Android keyboard (IME) for Amharic with phonetic typing, a Fidel grid layout, word
 completion, next-word prediction, on-device learning and caching.
 
+**Runs on Android 7.0 and newer** (minSdk 24). Features that need a newer Android (animated
+GIFs in the panel: 9+) fall back gracefully, emoji an older phone cannot draw are hidden, lint
+fails the build on any unguarded newer API, and a test runs the keyboard as Android 7.0.
+
 ## Features
 
 **Typing**

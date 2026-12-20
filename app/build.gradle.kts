@@ -72,6 +72,8 @@ android {
         textReport = true
         textOutput = file("stdout")
         disable += listOf("MissingTranslation", "ExtraTranslation")
+        // Android 7 support: using a newer API without a version check fails the build.
+        fatal += listOf("NewApi")
     }
 
     testOptions {

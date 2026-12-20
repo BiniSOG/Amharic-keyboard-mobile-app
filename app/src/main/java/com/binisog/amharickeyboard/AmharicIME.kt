@@ -493,7 +493,13 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         val next = list[(list.indexOf(alphaLayout) + 1) % list.size]
         if (next == alphaLayout && list.size == 1) {
             // Only one layout enabled: fall through to the next input method.
-            if (Build.VERSION.SDK_INT >= 28) switchToNextInputMethod(false)
+            if (Build.VERSION.SDK_INT >= 28) {
+                switchToNextInputMethod(false)
+            } else {
+                val token = window?.window?.attributes?.token ?: return
+                @Suppress("DEPRECATION")
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.switchToNextInputMethod(token, false)
+            }
             return
         }
         switchAlpha(next)
@@ -861,7 +867,8 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         val r = e.suggest(prevWord, typed, composer.hasOpenSyllable, MAX_STRIP)
         val items = ArrayList<Item>()
         if (!typed.all { it.isDigit() }) items.add(Item(typed, if (r.typedIsWord) ItemKind.SUGGESTION else ItemKind.TYPED, tag = TAG_TYPED))
-        r.suggestions.forEachIndexed { i, sg -> items.add(toItem(sg, i == 0)) }
+        r.suggestions.filter { it.kind != SuggestionEngine.Kind.EMOJI || canDrawEmoji(it.word) }
+            .forEachIndexed { i, sg -> items.add(toItem(sg, i == 0)) }
         // A sentence typed before that starts like this one: offered right after the typed word.
         fromHistory?.let { items.add(minOf(1, items.size), it) }
         // Translation of the word being typed (or of the best completion), shown third so it
@@ -1337,9 +1344,10 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         val stickers = CustomEmoticons.stickers(this)
         // GIF (what the user downloaded) comes right after Recent so it is easy to find.
         val tabs = buildList {
-            add(EmojiPanelView.Tab(EmojiPanelView.RECENT, "🕘", recent))
+            add(EmojiPanelView.Tab(EmojiPanelView.RECENT, "🕘", recent.filter(::canDrawEmoji)))
             add(EmojiPanelView.Tab(EmojiPanelView.MY_PACKS, "GIF", customTexts, stickers))
-            EmojiData.CATEGORIES.forEach { add(EmojiPanelView.Tab(it.id, it.icon, it.items)) }
+            // Older Android versions lack newer emoji; hide the ones this phone would draw as boxes.
+            EmojiData.CATEGORIES.forEach { add(EmojiPanelView.Tab(it.id, it.icon, it.items.filter(::canDrawEmoji))) }
         }
         val prefs = Settings.prefs(this)
         val newPack = prefs.getBoolean(Settings.KEY_NEW_EMOTICONS, false)
@@ -1353,6 +1361,13 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         root.emojiPanel.show(tabs, first)
         root.showPanel(InputRootView.Panel.EMOJI)
     }
+
+    private val glyphPaint = android.graphics.Paint()
+    private val drawableEmoji = HashMap<String, Boolean>()
+
+    /** Whether this phone's fonts can draw [emoji] (Android 7 lacks many newer ones). */
+    private fun canDrawEmoji(emoji: String): Boolean =
+        drawableEmoji.getOrPut(emoji) { runCatching { glyphPaint.hasGlyph(emoji) }.getOrDefault(true) }
 
     private fun recentEmoji(): List<String> =
         Settings.prefs(this).getString(KEY_RECENT_EMOJI, null)?.split(RECENT_SEPARATOR)?.filter { it.isNotEmpty() } ?: emptyList()
