@@ -42,6 +42,15 @@ jobs:
         run: ./gradlew :app:assembleRelease :app:bundleRelease
       - name: Lint
         run: ./gradlew :app:lintRelease
+      - name: APK check (what a phone's installer sees)
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "== badging"; "$BT/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code|uses-feature|uses-library)" || true
+          echo "== signatures"; "$BT/apksigner" verify --verbose --min-sdk-version 21 "$APK" 2>&1 | head -20 || true
+          echo "== alignment"; "$BT/zipalign" -c -v 4 "$APK" | tail -2 || true
+          echo "== manifest"; "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -E "minSdk|targetSdk|extractNativeLibs|requiredSplit|isSplitRequired|uses-feature|uses-library|required" || true
+          echo "== native libs"; unzip -l "$APK" | grep -E "\.so$" || true
       - name: Size report
         run: |
           ls -l app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab
