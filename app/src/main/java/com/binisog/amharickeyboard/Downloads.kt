@@ -9,6 +9,9 @@ import java.net.URI
 /** Small, size-limited HTTP(S) downloads for user-supplied links (pictures, emoticon packs). */
 object Downloads {
 
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
     class Result(val bytes: ByteArray, val contentType: String)
 
     /** Downloads [link], following up to five redirects; at most [maxBytes]. Call off the main thread. */
@@ -22,6 +25,8 @@ object Downloads {
             conn.readTimeout = 20_000
             conn.instanceFollowRedirects = false
             conn.setRequestProperty("Accept", accept)
+            // GIF sites (GIPHY, Tenor, …) refuse or serve error pages to requests without a browser identity.
+            conn.setRequestProperty("User-Agent", USER_AGENT)
             try {
                 val code = conn.responseCode
                 if (code in 300..399 && redirects < 5) {
