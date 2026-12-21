@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish the direct APK download (Releases page)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -63,3 +65,18 @@ jobs:
         with:
           name: amharic-keyboard-play-bundle
           path: app/build/outputs/bundle/release/*.aab
+      # A direct .apk download (no zip, no GitHub login), always the newest build:
+      # https://github.com/<owner>/<repo>/releases/download/latest/amharic-keyboard.apk
+      - name: Publish direct APK download
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk amharic-keyboard.apk
+          NOTES="Amharic Keyboard 1.1.${GITHUB_RUN_NUMBER} (Android 5.0 or newer). Download amharic-keyboard.apk on the phone and open it to install."
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest --title "Amharic Keyboard (latest build)" --notes "$NOTES" --target "$GITHUB_SHA"
+          fi
+          gh release upload latest amharic-keyboard.apk --clobber
+          gh release edit latest --notes "$NOTES"
