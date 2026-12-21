@@ -164,13 +164,11 @@
         <item>አማርኛ phonetic (QWERTY → ፊደል)</item>
         <item>ፊደል grid (tap letter, pick vowel)</item>
         <item>English</item>
-        <item>✍ Handwriting (write words with your finger)</item>
     </string-array>
     <string-array name="layout_values">
         <item>am_phonetic</item>
         <item>am_fidel</item>
         <item>en</item>
-        <item>am_hand</item>
     </string-array>
     <string-array name="theme_entries">
         <item>Follow system</item>

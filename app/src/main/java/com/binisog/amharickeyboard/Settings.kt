@@ -51,9 +51,8 @@ class Settings private constructor(p: SharedPreferences) {
         const val LAYOUT_PHONETIC = "am_phonetic"
         const val LAYOUT_FIDEL = "am_fidel"
         const val LAYOUT_ENGLISH = "en"
-        const val LAYOUT_HANDWRITING = "am_hand"
-        val ALL_LAYOUTS = listOf(LAYOUT_PHONETIC, LAYOUT_FIDEL, LAYOUT_ENGLISH, LAYOUT_HANDWRITING)
-        private const val KEY_HANDWRITING_ADDED = "handwriting_layout_added"
+        /** Layouts the language key cycles through. Handwriting is not one: it opens only from ✍. */
+        val ALL_LAYOUTS = listOf(LAYOUT_PHONETIC, LAYOUT_FIDEL, LAYOUT_ENGLISH)
 
         private const val KEY_LAST_LAYOUT = "last_layout"
         const val KEY_BG_STAMP = "bg_stamp"
@@ -77,14 +76,7 @@ class Settings private constructor(p: SharedPreferences) {
 
         fun defaultPrefsName(ctx: Context) = ctx.packageName + "_preferences"
         fun load(ctx: Context): Settings {
-            val p = prefs(ctx)
-            // Handwriting is new: add it once to a layout choice saved before it existed.
-            if (!p.getBoolean(KEY_HANDWRITING_ADDED, false)) {
-                val e = p.edit().putBoolean(KEY_HANDWRITING_ADDED, true)
-                p.getStringSet("layouts", null)?.let { e.putStringSet("layouts", it + LAYOUT_HANDWRITING) }
-                e.apply()
-            }
-            return Settings(p)
+            return Settings(prefs(ctx))
         }
 
         fun lastLayout(ctx: Context): String = prefs(ctx).getString(KEY_LAST_LAYOUT, LAYOUT_PHONETIC) ?: LAYOUT_PHONETIC

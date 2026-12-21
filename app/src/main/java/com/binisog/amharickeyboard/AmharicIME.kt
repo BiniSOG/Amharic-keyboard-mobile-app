@@ -116,6 +116,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         }
         settings = Settings.load(this)
         alphaLayout = Settings.lastLayout(this).takeIf { it in settings.layouts } ?: settings.layouts.first()
+        lastTypingLayout = alphaLayout
         page = alphaLayout
         LanguageModels.load(this) { applyEngineSettings(); updateSuggestions() }
         clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -175,7 +176,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
             newSettings.keyHeightDp != settings.keyHeightDp || newSettings.layouts != settings.layouts
         settings = newSettings
         if (settingsChanged) layoutCache.clear()
-        if (alphaLayout !in settings.layouts) alphaLayout = settings.layouts.first()
+        if (alphaLayout != Layouts.HANDWRITING && alphaLayout !in settings.layouts) alphaLayout = settings.layouts.first()
         applySettings()
         applyEngineSettings()
 
@@ -377,7 +378,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
         page = id
         shift = ShiftState.OFF
         vowelRowBase = -1
-        Settings.setLastLayout(this, id)
+        if (id != Layouts.HANDWRITING) Settings.setLastLayout(this, id) // reopen on a typing layout
         updateAutoShift()
         renderKeyboard()
         updateSuggestions()
@@ -489,6 +490,12 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
     }
 
     private fun cycleLayout() {
+        // Handwriting is not in the cycle: from it, the language key goes back to typing.
+        if (alphaLayout == Layouts.HANDWRITING) {
+            finishHandwriting(commit = true)
+            switchAlpha(typingLayoutToReturnTo())
+            return
+        }
         val list = settings.layouts
         val next = list[(list.indexOf(alphaLayout) + 1) % list.size]
         if (next == alphaLayout && list.size == 1) {
@@ -1229,8 +1236,7 @@ class AmharicIME : InputMethodService(), KeyboardView.Listener, SuggestionStripV
     }
 
     private fun typingLayoutToReturnTo(): String =
-        lastTypingLayout.takeIf { it != Layouts.HANDWRITING && it in settings.layouts }
-            ?: settings.layouts.firstOrNull { it != Layouts.HANDWRITING } ?: Layouts.PHONETIC
+        lastTypingLayout.takeIf { it in settings.layouts } ?: settings.layouts.first()
 
     private fun handLanguageName() = if (handLang == "am") "Amharic" else "English"
 
