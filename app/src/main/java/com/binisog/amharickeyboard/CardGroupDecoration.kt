@@ -28,7 +28,7 @@ class CardGroupDecoration(ctx: Context) : RecyclerView.ItemDecoration() {
     private val path = Path()
     private val rect = RectF()
 
-    private fun isHeading(v: View) = v.id == R.id.pref_category_root
+    private fun isHeading(v: View) = v.findViewById<View>(R.id.pref_category_marker) != null
 
     override fun getItemOffsets(out: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
         if (!isHeading(view)) { out.left = margin; out.right = margin }

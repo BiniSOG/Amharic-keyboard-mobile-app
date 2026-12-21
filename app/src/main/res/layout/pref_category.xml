@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Section heading above a card: gold, uppercase. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/pref_category_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -9,6 +8,12 @@
     android:paddingTop="24dp"
     android:paddingEnd="20dp"
     android:paddingBottom="8dp">
+    <!-- Marks this row as a heading for CardGroupDecoration (the library resets the root's id). -->
+    <View
+        android:id="@+id/pref_category_marker"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
     <TextView
         android:id="@android:id/title"
         style="@style/UiText.Section"
