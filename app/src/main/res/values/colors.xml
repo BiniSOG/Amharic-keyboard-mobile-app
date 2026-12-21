@@ -1,4 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#203149</color>
+
+    <!-- Settings and About screens: gold design tokens (light). Dark values in values-night. -->
+    <color name="ui_primary">#735C00</color>
+    <color name="ui_on_primary">#FFFFFF</color>
+    <color name="ui_primary_container">#D4AF37</color>
+    <color name="ui_on_primary_container">#554300</color>
+    <color name="ui_secondary">#6D5D2F</color>
+    <color name="ui_secondary_container">#F7E1A6</color>
+    <color name="ui_on_secondary_container">#736334</color>
+    <color name="ui_surface">#FFF8F0</color>
+    <color name="ui_surface_low">#FBF3E5</color>
+    <color name="ui_surface_container">#F5EDDF</color>
+    <color name="ui_surface_high">#EFE7DA</color>
+    <color name="ui_surface_highest">#EAE1D4</color>
+    <color name="ui_on_surface">#1F1B13</color>
+    <color name="ui_on_surface_variant">#4D4635</color>
+    <color name="ui_on_surface_disabled">#611F1B13</color>
+    <color name="ui_on_surface_12">#1F1F1B13</color>
+    <color name="ui_outline">#7F7663</color>
+    <color name="ui_outline_variant">#D0C5AF</color>
+    <color name="ui_ripple">#1F735C00</color>
 </resources>

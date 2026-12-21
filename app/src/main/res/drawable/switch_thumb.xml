@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 20 dp knob inside a 24 × 28 dp box, so it travels the 48 dp track. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <inset android:insetLeft="2dp" android:insetRight="2dp" android:insetTop="4dp" android:insetBottom="4dp">
+            <shape android:shape="oval">
+                <solid android:color="@color/ui_on_surface_disabled" />
+                <size android:width="20dp" android:height="20dp" />
+            </shape>
+        </inset>
+    </item>
+    <item android:state_checked="true">
+        <inset android:insetLeft="2dp" android:insetRight="2dp" android:insetTop="4dp" android:insetBottom="4dp">
+            <shape android:shape="oval">
+                <solid android:color="@color/ui_on_primary" />
+                <size android:width="20dp" android:height="20dp" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset android:insetLeft="2dp" android:insetRight="2dp" android:insetTop="4dp" android:insetBottom="4dp">
+            <shape android:shape="oval">
+                <solid android:color="@color/ui_outline" />
+                <size android:width="20dp" android:height="20dp" />
+            </shape>
+        </inset>
+    </item>
+</selector>

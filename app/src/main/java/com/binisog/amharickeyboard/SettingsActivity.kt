@@ -2,47 +2,61 @@ package com.binisog.amharickeyboard
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.database.ContentObserver
+import android.graphics.Color
+import android.graphics.Outline
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.graphics.Color
-import android.graphics.Typeface
-import android.os.Bundle
 import android.provider.Settings as SystemSettings
-import android.util.TypedValue
+import android.text.Editable
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.ImageSpan
+import android.text.style.TypefaceSpan
 import android.view.View
-import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import android.text.InputType
 import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.ImageViewCompat
 import androidx.preference.ListPreference
 import androidx.preference.Preference
-import java.util.concurrent.Executors
 import androidx.preference.PreferenceFragmentCompat
+import com.binisog.amharickeyboard.core.PhoneticComposer
 import com.binisog.amharickeyboard.engine.LanguageModels
+import java.util.concurrent.Executors
 
 /**
  * Launcher activity: guides the user through enabling/selecting the keyboard, offers a
- * test field and hosts all preferences.
+ * test field and hosts all preferences. Layout: res/layout/activity_settings.xml.
  */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var enableButton: Button
     private lateinit var selectButton: Button
     private lateinit var setupHint: TextView
+    private lateinit var setupChip: View
+    private lateinit var setupChipIcon: ImageView
+    private lateinit var setupChipText: TextView
 
     /** Set while the user is in the system keyboard list; we bring them back once enabled. */
     private var waitingForEnable = false
@@ -79,72 +93,64 @@ class SettingsActivity : AppCompatActivity() {
         // Android 15 draws apps edge-to-edge (behind the status and navigation bars).
         // Opt in on every version and pad for the system bars ourselves, so nothing
         // (like the "Enable" button) ends up hidden under a bar.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
         val dp = resources.displayMetrics.density
-        val pad = (16 * dp).toInt()
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val appBar = TextView(this).apply {
-            text = getString(R.string.app_name)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#078930"))
-            setPadding(pad, pad, pad, pad)
-        }
-        root.addView(appBar)
+        val appBar = findViewById<View>(R.id.app_bar)
+        roundCorners(findViewById(R.id.app_logo), 8 * dp)
         @Suppress("DEPRECATION")
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
-        appBar.text = getString(R.string.app_name) + (version?.let { "  ·  v$it" } ?: "") + "   ⓘ"
-        appBar.setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad / 2)
+        findViewById<TextView>(R.id.version_pill).apply {
+            if (version != null) text = getString(R.string.version_short, version) else visibility = View.GONE
         }
-        header.addView(TextView(this).apply {
-            text = getString(R.string.setup_title)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        })
-        enableButton = Button(this).apply {
+        findViewById<View>(R.id.about_button).setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
+
+        setupChip = findViewById(R.id.setup_chip)
+        setupChipIcon = findViewById(R.id.setup_chip_icon)
+        setupChipText = findViewById(R.id.setup_chip_text)
+        setupHint = findViewById(R.id.setup_hint)
+        enableButton = findViewById<Button>(R.id.enable_button).apply {
             setOnClickListener {
                 waitingForEnable = true
                 startActivity(Intent(SystemSettings.ACTION_INPUT_METHOD_SETTINGS))
                 Toast.makeText(this@SettingsActivity, R.string.setup_enable_toast, Toast.LENGTH_LONG).show()
             }
         }
-        selectButton = Button(this).apply {
+        selectButton = findViewById<Button>(R.id.select_button).apply {
             setOnClickListener { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker() }
         }
-        setupHint = TextView(this).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) }
-        header.addView(setupHint)
-        header.addView(enableButton)
-        header.addView(selectButton)
-        header.addView(EditText(this).apply {
-            hint = getString(R.string.try_hint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        header.addView(TextView(this).apply {
-            text = getString(R.string.phonetic_help)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(0, pad / 2, 0, 0)
+
+        // "Try it here": shows the Ge'ez for Latin typed with any keyboard.
+        val preview = findViewById<TextView>(R.id.try_preview)
+        findViewById<EditText>(R.id.try_field).addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val latin = s?.toString()?.trim().orEmpty()
+                preview.text = if (latin.any { it in 'a'..'z' || it in 'A'..'Z' }) {
+                    getString(R.string.try_preview, latin, PhoneticComposer.transliterate(latin))
+                } else {
+                    getString(R.string.try_preview_default)
+                }
+            }
         })
-        root.addView(header)
+        findViewById<TextView>(R.id.phonetic_split).text = withCode(getString(R.string.phonetic_split))
 
-        val container = FrameLayout(this).apply { id = View.generateViewId() }
-        root.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
-
+        val root = findViewById<View>(R.id.settings_root)
+        val scroll = findViewById<View>(R.id.settings_scroll)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            appBar.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad)
-            v.setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, ime.bottom))
+            appBar.setPadding(appBar.paddingLeft, (12 * dp).toInt() + bars.top, appBar.paddingRight, appBar.paddingBottom)
+            v.setPadding(bars.left, 0, bars.right, 0)
+            scroll.setPadding(0, 0, 0, maxOf(bars.bottom, ime.bottom))
             WindowInsetsCompat.CONSUMED
         }
 
         if (savedInstanceState == null) {
-            supportFragmentManager.beginTransaction().replace(container.id, SettingsFragment()).commit()
+            supportFragmentManager.beginTransaction().replace(R.id.settings_container, SettingsFragment()).commit()
         }
         LanguageModels.load(this)
         contentResolver.registerContentObserver(
@@ -185,19 +191,68 @@ class SettingsActivity : AppCompatActivity() {
     private fun refreshSetupState() {
         val enabled = isEnabled()
         val selected = isSelected()
+        val ready = enabled && selected
         enableButton.text = getString(if (enabled) R.string.setup_enabled else R.string.setup_enable)
         selectButton.text = getString(if (selected) R.string.setup_selected else R.string.setup_select)
-        selectButton.isEnabled = enabled
+        enableButton.isEnabled = !enabled
+        selectButton.isEnabled = enabled && !selected
         // Once set up, the setup buttons step back and the hint explains quick settings.
-        enableButton.visibility = if (enabled && selected) View.GONE else View.VISIBLE
-        selectButton.visibility = if (enabled && selected) View.GONE else View.VISIBLE
-        setupHint.text = getString(
-            when {
-                !enabled -> R.string.setup_hint_enable
-                !selected -> R.string.setup_hint_select
-                else -> R.string.setup_hint_done
-            },
-        )
+        enableButton.visibility = if (ready) View.GONE else View.VISIBLE
+        selectButton.visibility = if (ready) View.GONE else View.VISIBLE
+
+        setupChip.setBackgroundResource(if (ready) R.drawable.bg_chip_ready else R.drawable.bg_chip_todo)
+        val chipColor = ContextCompat.getColor(this, if (ready) R.color.ui_on_primary_container else R.color.ui_on_surface_variant)
+        setupChipIcon.setImageResource(if (ready) R.drawable.ic_sym_check_circle else R.drawable.ic_sym_info)
+        ImageViewCompat.setImageTintList(setupChipIcon, ColorStateList.valueOf(chipColor))
+        setupChipText.setTextColor(chipColor)
+        setupChipText.setText(if (ready) R.string.setup_ready else R.string.setup_todo)
+
+        setupHint.text = when {
+            !enabled -> getString(R.string.setup_hint_enable)
+            !selected -> getString(R.string.setup_hint_select)
+            else -> quickSettingsTip()
+        }
+    }
+
+    /** The "tap ⚙ or long-press አም/En" tip, with the settings icon and the key label in gold. */
+    private fun quickSettingsTip(): CharSequence {
+        val text = SpannableStringBuilder(getString(R.string.setup_hint_done))
+        val gold = ContextCompat.getColor(this, R.color.ui_primary)
+        text.indexOf("⚙").takeIf { it >= 0 }?.let { at ->
+            ContextCompat.getDrawable(this, R.drawable.ic_sym_settings)?.mutate()?.let { d ->
+                val size = (setupHint.textSize * 1.15f).toInt()
+                d.setBounds(0, 0, size, size)
+                DrawableCompat.setTint(d, gold)
+                text.setSpan(ImageSpan(d, ImageSpan.ALIGN_BOTTOM), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        val key = "አም/En"
+        text.indexOf(key).takeIf { it >= 0 }?.let { at ->
+            text.setSpan(ForegroundColorSpan(gold), at, at + key.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(TypefaceSpan("monospace"), at, at + key.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return text
+    }
+
+    /** Shows the part after the colon in the code font, in gold. */
+    private fun withCode(s: String): CharSequence {
+        val text = SpannableStringBuilder(s)
+        val at = s.indexOf(':') + 1
+        if (at in 1 until s.length) {
+            text.setSpan(ForegroundColorSpan(ContextCompat.getColor(this, R.color.ui_primary)), at, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(TypefaceSpan("monospace"), at, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return text
+    }
+
+    companion object {
+        /** Clips a view (the logo) to rounded corners. */
+        fun roundCorners(v: View, radius: Float) {
+            v.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, radius)
+            }
+            v.clipToOutline = true
+        }
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
@@ -207,6 +262,14 @@ class SettingsActivity : AppCompatActivity() {
         /** System photo picker: no storage permission needed. */
         private val pickImage = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) importBackground { ctx -> BackgroundImage.importFromUri(ctx, uri) }
+        }
+
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+            // Cards instead of divider lines; the page (setup card + settings) scrolls as one.
+            setDivider(null)
+            listView.isNestedScrollingEnabled = false
+            listView.addItemDecoration(CardGroupDecoration(requireContext()))
         }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -239,23 +302,6 @@ class SettingsActivity : AppCompatActivity() {
                     activity?.runOnUiThread {
                         bumpBackgroundStamp()
                         updateBackgroundState()
-
-            findPreference<Preference>("emoticons_add")?.setOnPreferenceClickListener {
-                askForLink(R.string.pref_emoticons_add, R.string.pref_emoticons_url_hint) { link -> importEmoticons(link) }
-                true
-            }
-            findPreference<Preference>("emoticons_clear")?.setOnPreferenceClickListener {
-                val app = requireContext().applicationContext
-                io.execute {
-                    CustomEmoticons.clear(app)
-                    activity?.runOnUiThread { if (isAdded) toast(getString(R.string.emoticons_cleared)) }
-                }
-                true
-            }
-            findPreference<Preference>("about")?.setOnPreferenceClickListener {
-                startActivity(Intent(requireContext(), AboutActivity::class.java))
-                true
-            }
                         toast(getString(R.string.bg_removed))
                     }
                 }
@@ -352,23 +398,6 @@ class SettingsActivity : AppCompatActivity() {
                     if (error == null) {
                         bumpBackgroundStamp()
                         updateBackgroundState()
-
-            findPreference<Preference>("emoticons_add")?.setOnPreferenceClickListener {
-                askForLink(R.string.pref_emoticons_add, R.string.pref_emoticons_url_hint) { link -> importEmoticons(link) }
-                true
-            }
-            findPreference<Preference>("emoticons_clear")?.setOnPreferenceClickListener {
-                val app = requireContext().applicationContext
-                io.execute {
-                    CustomEmoticons.clear(app)
-                    activity?.runOnUiThread { if (isAdded) toast(getString(R.string.emoticons_cleared)) }
-                }
-                true
-            }
-            findPreference<Preference>("about")?.setOnPreferenceClickListener {
-                startActivity(Intent(requireContext(), AboutActivity::class.java))
-                true
-            }
                         toast(getString(R.string.bg_done))
                     } else {
                         toast(getString(R.string.bg_failed, error.message ?: error.javaClass.simpleName))

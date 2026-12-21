@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings and About screens: gold design tokens (dark). -->
+    <color name="ui_primary">#F2CA50</color>
+    <color name="ui_on_primary">#3C2F00</color>
+    <color name="ui_primary_container">#D4AF37</color>
+    <color name="ui_on_primary_container">#554300</color>
+    <color name="ui_secondary">#DAC58D</color>
+    <color name="ui_secondary_container">#544519</color>
+    <color name="ui_on_secondary_container">#C8B37D</color>
+    <color name="ui_surface">#16130B</color>
+    <color name="ui_surface_low">#1F1B13</color>
+    <color name="ui_surface_container">#231F17</color>
+    <color name="ui_surface_high">#2D2A21</color>
+    <color name="ui_surface_highest">#38342B</color>
+    <color name="ui_on_surface">#EAE1D4</color>
+    <color name="ui_on_surface_variant">#D0C5AF</color>
+    <color name="ui_on_surface_disabled">#61EAE1D4</color>
+    <color name="ui_on_surface_12">#1FEAE1D4</color>
+    <color name="ui_outline">#99907C</color>
+    <color name="ui_outline_variant">#4D4635</color>
+    <color name="ui_ripple">#29F2CA50</color>
+</resources>

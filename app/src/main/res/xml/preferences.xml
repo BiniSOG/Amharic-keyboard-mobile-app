@@ -102,7 +102,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/cat_about" app:iconSpaceReserved="false">
-        <Preference app:key="about" app:title="@string/about_title"
+        <Preference app:key="about" app:title="@string/about_title" app:widgetLayout="@layout/pref_chevron"
             app:summary="@string/about_developer" app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>
